@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeoDash — Level 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cyan:#00f0ff;
+    --magenta:#ff2e97;
+    --violet:#1a0b3d;
+    --deep:#070218;
+    --green:#39ff14;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(circle at 50% -10%, #2a1060 0%, transparent 55%),
+      linear-gradient(180deg,#0a0326 0%,#070218 100%);
+    color:#fff;
+    font-family:'Rajdhani',sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:100%;
+    padding:24px;
+    overflow:hidden;
+  }
+  .title{
+    font-family:'Orbitron',sans-serif;
+    font-weight:900;
+    letter-spacing:.18em;
+    font-size:clamp(22px,4vw,34px);
+    margin-bottom:14px;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 24px rgba(0,240,255,.35);
+  }
+  .title span{font-weight:500;opacity:.6;font-size:.55em;letter-spacing:.3em;}
+  .stage{
+    position:relative;
+    width:min(900px,100%);
+    aspect-ratio:900/480;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 0 0 1px rgba(0,240,255,.25),0 24px 80px rgba(0,0,0,.6),0 0 60px rgba(255,46,151,.12);
+  }
+  canvas{display:block;width:100%;height:100%;background:transparent;}
+  /* HUD */
+  .hud{
+    position:absolute;inset:0;pointer-events:none;
+    font-family:'Orbitron',sans-serif;
+  }
+  .progwrap{
+    position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    width:62%;height:9px;border-radius:6px;
+    background:rgba(255,255,255,.08);
+    box-shadow:inset 0 0 0 1px rgba(0,240,255,.2);
+    overflow:hidden;
+  }
+  .progbar{height:100%;width:0%;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));
+    box-shadow:0 0 14px var(--cyan);transition:width .08s linear;}
+  .progpct{position:absolute;top:26px;left:50%;transform:translateX(-50%);
+    font-size:11px;letter-spacing:.15em;opacity:.7;}
+  .attempts{position:absolute;top:14px;left:16px;font-size:13px;letter-spacing:.1em;opacity:.85;}
+  .attempts b{color:var(--cyan);}
+  .mute{
+    position:absolute;top:12px;right:14px;pointer-events:auto;cursor:pointer;
+    background:rgba(0,0,0,.35);border:1px solid rgba(0,240,255,.3);
+    color:var(--cyan);font-family:'Orbitron';font-size:11px;letter-spacing:.1em;
+    padding:6px 10px;border-radius:8px;
+  }
+  /* Overlays */
+  .overlay{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;
+    background:rgba(7,2,24,.62);backdrop-filter:blur(3px);
+    pointer-events:auto;gap:14px;
+  }
+  .overlay h2{font-family:'Orbitron';font-weight:900;letter-spacing:.12em;
+    font-size:clamp(26px,5vw,44px);}
+  .overlay.win h2{color:var(--green);text-shadow:0 0 30px rgba(57,255,20,.5);}
+  .overlay .sub{font-size:16px;letter-spacing:.08em;opacity:.8;max-width:80%;}
+  .btn{
+    pointer-events:auto;cursor:pointer;margin-top:6px;
+    font-family:'Orbitron';font-weight:700;letter-spacing:.14em;font-size:14px;
+    color:#070218;background:linear-gradient(90deg,var(--cyan),#7ef9ff);
+    border:none;padding:13px 30px;border-radius:10px;
+    box-shadow:0 0 24px rgba(0,240,255,.5);transition:transform .12s ease;
+  }
+  .btn:hover{transform:translateY(-2px) scale(1.03);}
+  .hidden{display:none!important;}
+  .hint{margin-top:18px;font-size:13px;letter-spacing:.1em;opacity:.55;text-align:center;}
+  .hint b{color:var(--cyan);}
+</style>
+</head>
+<body>
+  <div class="title">NEO<span>///</span>DASH <span>— LEVEL 1</span></div>
+
+  <div class="stage" id="stage">
+    <canvas id="game" width="900" height="480"></canvas>
+    <div class="hud">
+      <div class="attempts">ATTEMPT <b id="att">1</b></div>
+      <div class="progwrap"><div class="progbar" id="prog"></div></div>
+      <div class="progpct" id="pct">0%</div>
+      <div class="mute" id="mute">♪ ON</div>
+    </div>
+
+    <div class="overlay" id="startScreen">
+      <h2 style="background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;">READY?</h2>
+      <div class="sub">Tap, click, or press SPACE to jump.<br>One mistake and you restart. Time it to the rhythm.</div>
+      <button class="btn" id="startBtn">START</button>
+    </div>
+
+    <div class="overlay win hidden" id="winScreen">
+      <h2>LEVEL COMPLETE</h2>
+      <div class="sub">Cleared in <b id="winAtt">1</b> attempts.</div>
+      <button class="btn" id="winBtn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div class="hint">SPACE / CLICK / TAP to jump &nbsp;·&nbsp; hold to auto-jump on landing</div>
+
+<script>
+(() => {
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  // ---- World constants ----
+  const G_UNIT = 40;            // grid block size
+  const GROUND_H = 80;          // ground thickness
+  const GROUND_Y = H - GROUND_H;// top surface of ground
+  const CUBE = 36;              // cube size
+  const SPEED = 6;              // world scroll px/frame
+  const GRAVITY = 0.8;
+  const JUMP_V = -13.6;
+  const PIT_BOTTOM = H + 60;
+
+  // ---- Ship mode constants ----
+  const SHIP_START = 5800;
+  const SHIP_END   = 7600;
+  const TUNNEL_TOP = 75;
+  const SHIP_GRAV  = 0.38;
+  const SHIP_THRUST = -0.72;
+  const SHIP_MAX_VY = 8;
+
+  // ---- Level data (world X coordinates) ----
+  // helper builders
+  const spikes = [];      // {x, w} sitting on ground, apex up
+  const blocks = [];      // {x,y,w,h} solid; land on top, die on side
+  const pits = [];        // {start,end} no floor (unused but kept for overPit())
+  const ceilSpikes = [];  // {x, w} hanging from tunnel ceiling, apex down
+  let END_X = 0;
+
+  function spike(x){ spikes.push({x, w:36}); }
+  function spikeRun(x,n,gap=40){ for(let i=0;i<n;i++) spike(x+i*gap); }
+  function block(x, rows){ // rows = height in grid units, sits on ground
+    blocks.push({x, y:GROUND_Y - rows*G_UNIT, w:G_UNIT, h:rows*G_UNIT});
+  }
+  function pit(start,end){ pits.push({start,end}); }
+  function ceilSpike(x){ ceilSpikes.push({x, w:36}); }
+  function ceilSpikeRun(x,n,gap=40){ for(let i=0;i<n;i++) ceilSpike(x+i*gap); }
+
+  // ---- Beat map ----
+  // runway 0-560
+  spike(620);
+  spike(820);
+  spikeRun(1040,2);            // double
+  block(1340,1);              // hop up
+  block(1380,1);
+  spike(1640);
+  spikeRun(1860,3);           // triple
+  block(2120,2);              // taller platform
+  block(2160,2);
+  block(2200,1);              // step down
+  spike(2480);
+  spikeRun(2680,3,42);        // replaced pit: triple spike cluster
+  spike(3000);
+  spikeRun(3200,2);
+  block(3460,1); block(3500,2); block(3540,1);  // little hill
+  spike(3820);
+  block(4000,1); block(4040,2); spikeRun(4090,2,42); block(4180,1); // replaced pit: block-spike combo
+  spike(4420);
+  block(4640,1);
+  spike(4880);
+  spikeRun(5100,2);
+  spike(5320);
+  // ---- Ship section (5800–7100) ----
+  // floor spikes (danger below)
+  spike(5930); spike(6130); spikeRun(6280,2,42);
+  spike(6520); spikeRun(6700,2,42); spike(6920);
+  // ceiling spikes (danger above)
+  ceilSpike(5990); ceilSpikeRun(6070,2);
+  ceilSpike(6220); ceilSpike(6360); ceilSpikeRun(6450,2);
+  ceilSpike(6610); ceilSpikeRun(6760,2); ceilSpike(6860); ceilSpike(6990);
+  // extended ship outro
+  spike(7220); ceilSpike(7180);
+  spikeRun(7320,2); ceilSpikeRun(7370,2);
+  END_X = 7600;
+
+  // ---- Player ----
+  let player, cameraX, attempts=1, particles=[], shake=0, state='start', mode='cube';
+  let inputHeld=false;
+
+  function reset(){
+    player = { x:140, y:GROUND_Y-CUBE, vy:0, onGround:true, rot:0, alive:true };
+    cameraX = 0;
+    particles = [];
+    shake = 0;
+    mode = 'cube';
+  }
+  reset();
+
+  // ---- Audio (synth, no external files) ----
+  let actx=null, musicOn=true, musicTimer=null, musicStep=0;
+  function audio(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); return actx; }
+  function blip(freq,dur,type='square',vol=.12){
+    if(!musicOn && type==='__music') return;
+    const a=audio(); const o=a.createOscillator(); const g=a.createGain();
+    o.type=type==='__music'?'triangle':type; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+dur);
+  }
+  function jumpSfx(){ blip(660,.09,'square',.10); }
+  function deathSfx(){
+    const a=audio(); const o=a.createOscillator(); const g=a.createGain();
+    o.type='sawtooth'; o.frequency.setValueAtTime(440,a.currentTime);
+    o.frequency.exponentialRampToValueAtTime(60,a.currentTime+.4);
+    g.gain.setValueAtTime(.16,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.4);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+.4);
+  }
+  // simple looping bassline arp
+  const BASS=[110,110,165,138,110,110,196,165];
+  function startMusic(){
+    stopMusic();
+    musicTimer=setInterval(()=>{
+      if(!musicOn) return;
+      const f=BASS[musicStep%BASS.length];
+      blip(f,.22,'__music',.05);
+      if(musicStep%2===0) blip(f*2,.12,'triangle',.025);
+      musicStep++;
+    },180);
+  }
+  function stopMusic(){ if(musicTimer){clearInterval(musicTimer);musicTimer=null;} }
+
+  // ---- Input ----
+  function doJumpPress(){
+    inputHeld=true;
+    if(state==='playing' && player.onGround && player.alive){
+      player.vy=JUMP_V; player.onGround=false; jumpSfx();
+    }
+  }
+  function release(){ inputHeld=false; }
+  window.addEventListener('keydown',e=>{
+    if(e.code==='Space'){ e.preventDefault(); if(!e.repeat) doJumpPress(); }
+  });
+  window.addEventListener('keyup',e=>{ if(e.code==='Space') release(); });
+  cv.addEventListener('mousedown',doJumpPress);
+  window.addEventListener('mouseup',release);
+  cv.addEventListener('touchstart',e=>{e.preventDefault();doJumpPress();},{passive:false});
+  window.addEventListener('touchend',e=>{release();});
+
+  // ---- Collision helpers ----
+  function aabb(ax,ay,aw,ah,bx,by,bw,bh){
+    return ax<bx+bw && ax+aw>bx && ay<by+bh && ay+ah>by;
+  }
+  function overPit(left,right){
+    for(const p of pits){ if(right>p.start && left<p.end) return true; }
+    return false;
+  }
+
+  function die(){
+    if(!player.alive) return;
+    player.alive=false; deathSfx(); shake=16;
+    // burst
+    for(let i=0;i<22;i++){
+      particles.push({
+        x:player.x+CUBE/2, y:player.y+CUBE/2,
+        vx:(Math.random()-.5)*9, vy:(Math.random()-.7)*9,
+        life:1, c: Math.random()<.5?'#00f0ff':'#ff2e97', s:3+Math.random()*4
+      });
+    }
+    setTimeout(()=>{ attempts++; document.getElementById('att').textContent=attempts; reset(); state='playing'; },520);
+  }
+
+  function win(){
+    state='win'; player.alive=true; stopMusic();
+    document.getElementById('winAtt').textContent=attempts;
+    document.getElementById('winScreen').classList.remove('hidden');
+  }
+
+  // ---- Update ----
+  function update(){
+    if(state!=='playing') return;
+    if(player.alive){
+      player.x += SPEED;
+      cameraX = player.x - 140;
+
+      // switch game mode based on position
+      const prevMode = mode;
+      mode = (player.x >= SHIP_START && player.x < SHIP_END) ? 'ship' : 'cube';
+      if(prevMode !== mode){
+        player.vy = 0;
+        if(mode === 'cube'){ player.y = GROUND_Y - CUBE; player.onGround = true; }
+      }
+
+      const left=player.x+4, right=player.x+CUBE-4;
+      const top=player.y+4, bottom=player.y+CUBE-4;
+
+      if(mode === 'ship'){
+        // ---- Ship physics ----
+        player.vy += SHIP_GRAV;
+        if(inputHeld) player.vy = Math.max(player.vy + SHIP_THRUST, -SHIP_MAX_VY);
+        player.vy = Math.min(player.vy, SHIP_MAX_VY);
+        player.y += player.vy;
+        player.rot = Math.max(-25, Math.min(25, player.vy * 2.5));
+        player.onGround = false;
+
+        // hit ceiling or floor walls
+        if(player.y < TUNNEL_TOP){ die(); }
+        if(player.alive && player.y + CUBE > GROUND_Y){ die(); }
+
+        // floor spikes within ship section
+        if(player.alive){
+          for(const s of spikes){
+            if(s.x < SHIP_START || s.x >= SHIP_END) continue;
+            const sx=s.x+6, sw=s.w-12, sy=GROUND_Y-30, sh=30;
+            if(aabb(left,top,right-left,bottom-top, sx,sy,sw,sh)){ die(); break; }
+          }
+        }
+        // ceiling spikes
+        if(player.alive){
+          for(const s of ceilSpikes){
+            const sx=s.x+6, sw=s.w-12, sy=TUNNEL_TOP, sh=30;
+            if(aabb(left,top,right-left,bottom-top, sx,sy,sw,sh)){ die(); break; }
+          }
+        }
+      } else {
+        // ---- Cube physics ----
+        player.vy += GRAVITY;
+        const prevBottom = player.y + CUBE;
+        player.y += player.vy;
+        player.rot += player.onGround?0:SPEED*0.9;
+
+        let landY = overPit(left,right)? PIT_BOTTOM : GROUND_Y;
+        for(const b of blocks){
+          const hOverlap = right>b.x && left<b.x+b.w;
+          if(hOverlap && player.vy>=0 && prevBottom<=b.y+12 && (player.y+CUBE)>=b.y){
+            landY=Math.min(landY,b.y);
+          }
+        }
+        if(player.y+CUBE >= landY){
+          player.y = landY-CUBE;
+          player.vy=0;
+          if(!player.onGround){ player.onGround=true; player.rot=Math.round(player.rot/90)*90; }
+          if(inputHeld){ player.vy=JUMP_V; player.onGround=false; jumpSfx(); }
+        } else {
+          player.onGround=false;
+        }
+
+        // death: spikes (cube section only)
+        for(const s of spikes){
+          if(s.x >= SHIP_START && s.x < SHIP_END) continue;
+          const sx=s.x+6, sw=s.w-12, sy=GROUND_Y-30, sh=30;
+          if(aabb(left,top,right-left,bottom-top, sx,sy,sw,sh)){ die(); break; }
+        }
+        // death: block sides
+        if(player.alive){
+          for(const b of blocks){
+            if(aabb(left,top,right-left,bottom-top, b.x,b.y,b.w,b.h)){
+              const landedOnTop = Math.abs((player.y+CUBE)-b.y)<=2 && player.vy>=0;
+              if(!landedOnTop){ die(); break; }
+            }
+          }
+        }
+        if(player.alive && player.y>H){ die(); }
+      }
+
+      if(player.alive && player.x>=END_X){ win(); }
+    }
+    // particles
+    for(const p of particles){ p.x+=p.vx; p.y+=p.vy; p.vy+=.35; p.life-=.025; }
+    particles=particles.filter(p=>p.life>0);
+    if(shake>0) shake*=.85;
+
+    // progress
+    const pct=Math.max(0,Math.min(100,Math.round((player.x/END_X)*100)));
+    document.getElementById('prog').style.width=pct+'%';
+    document.getElementById('pct').textContent=pct+'%';
+  }
+
+  // ---- Render ----
+  let bgScroll=0;
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const sx=(Math.random()-.5)*shake, sy=(Math.random()-.5)*shake;
+    ctx.save(); ctx.translate(sx,sy);
+
+    // background gradient
+    const bg=ctx.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,'#160a3a'); bg.addColorStop(1,'#070218');
+    ctx.fillStyle=bg; ctx.fillRect(-20,-20,W+40,H+40);
+
+    // parallax grid (perspective floor lines)
+    ctx.strokeStyle='rgba(0,240,255,0.08)'; ctx.lineWidth=1;
+    const off=(cameraX*0.5)%80;
+    for(let x=-off;x<W;x+=80){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,GROUND_Y); ctx.stroke(); }
+    // sun glow
+    const sun=ctx.createRadialGradient(W*0.5,GROUND_Y*0.55,10,W*0.5,GROUND_Y*0.55,260);
+    sun.addColorStop(0,'rgba(255,46,151,0.20)'); sun.addColorStop(1,'transparent');
+    ctx.fillStyle=sun; ctx.fillRect(0,0,W,GROUND_Y);
+
+    // ---- ground (with pits) ----
+    drawGround();
+
+    // ---- ship tunnel ceiling ----
+    const tStart = SHIP_START - cameraX, tEnd = SHIP_END - cameraX;
+    if(tEnd > 0 && tStart < W){
+      const cx0 = Math.max(0, tStart), cx1 = Math.min(W, tEnd);
+      ctx.fillStyle='#0c0626'; ctx.fillRect(cx0, 0, cx1-cx0, TUNNEL_TOP);
+      ctx.strokeStyle='#00f0ff'; ctx.lineWidth=3; ctx.shadowColor='#00f0ff'; ctx.shadowBlur=16;
+      ctx.beginPath(); ctx.moveTo(cx0, TUNNEL_TOP); ctx.lineTo(cx1, TUNNEL_TOP); ctx.stroke();
+      ctx.shadowBlur=0;
+    }
+
+    // ---- ship mode portal ----
+    const spx = SHIP_START - cameraX;
+    if(spx > -60 && spx < W+60){
+      const sg=ctx.createLinearGradient(spx,0,spx+36,0);
+      sg.addColorStop(0,'rgba(0,240,255,0)'); sg.addColorStop(.5,'rgba(0,240,255,.8)'); sg.addColorStop(1,'rgba(0,240,255,0)');
+      ctx.fillStyle=sg; ctx.fillRect(spx, 0, 36, H);
+      ctx.font='bold 10px Orbitron,sans-serif'; ctx.fillStyle='#00f0ff';
+      ctx.textAlign='center'; ctx.fillText('SHIP',spx+18, TUNNEL_TOP+22);
+      ctx.textAlign='left';
+    }
+
+    // ---- obstacles ----
+    for(const b of blocks){
+      const x=b.x-cameraX;
+      if(x>W||x+b.w<0) continue;
+      drawBlock(x,b.y,b.w,b.h);
+    }
+    for(const s of spikes){
+      const x=s.x-cameraX;
+      if(x>W||x+s.w<0) continue;
+      drawSpike(x,s.w);
+    }
+    for(const s of ceilSpikes){
+      const x=s.x-cameraX;
+      if(x>W||x+s.w<0) continue;
+      drawCeilSpike(x,s.w);
+    }
+
+    // ---- end portal ----
+    const ex=END_X-cameraX;
+    if(ex<W+60){
+      const pg=ctx.createLinearGradient(ex,0,ex+40,0);
+      pg.addColorStop(0,'rgba(57,255,20,0)'); pg.addColorStop(.5,'rgba(57,255,20,.85)'); pg.addColorStop(1,'rgba(57,255,20,0)');
+      ctx.fillStyle=pg; ctx.fillRect(ex,80,40,GROUND_Y-80);
+      ctx.fillStyle='rgba(57,255,20,.15)'; ctx.fillRect(ex-30,80,100,GROUND_Y-80);
+    }
+
+    // ---- player ----
+    if(player.alive && state==='playing'){
+      if(mode === 'ship') drawShip(); else drawCube();
+    }
+
+    // ---- particles ----
+    for(const p of particles){
+      ctx.globalAlpha=Math.max(0,p.life);
+      ctx.fillStyle=p.c; ctx.shadowColor=p.c; ctx.shadowBlur=12;
+      ctx.fillRect(p.x-cameraX,p.y,p.s,p.s);
+    }
+    ctx.globalAlpha=1; ctx.shadowBlur=0;
+    ctx.restore();
+  }
+
+  function drawGround(){
+    // base
+    ctx.fillStyle='#0c0626';
+    // draw ground in spans, skipping pits
+    let segStart=cameraX-50;
+    const segEnd=cameraX+W+50;
+    // build solid spans by subtracting pits
+    let spans=[[segStart,segEnd]];
+    for(const p of pits){
+      const next=[];
+      for(const [a,b] of spans){
+        if(p.end<=a||p.start>=b){ next.push([a,b]); continue; }
+        if(p.start>a) next.push([a,p.start]);
+        if(p.end<b) next.push([p.end,b]);
+      }
+      spans=next;
+    }
+    for(const [a,b] of spans){
+      const x=a-cameraX, w=b-a;
+      ctx.fillStyle='#0c0626'; ctx.fillRect(x,GROUND_Y,w,GROUND_H);
+      // neon top line
+      ctx.strokeStyle='#00f0ff'; ctx.lineWidth=3; ctx.shadowColor='#00f0ff'; ctx.shadowBlur=16;
+      ctx.beginPath(); ctx.moveTo(x,GROUND_Y); ctx.lineTo(x+w,GROUND_Y); ctx.stroke();
+      ctx.shadowBlur=0;
+      // hatch
+      ctx.strokeStyle='rgba(0,240,255,0.10)'; ctx.lineWidth=1;
+      for(let gx=Math.ceil((a)/40)*40; gx<b; gx+=40){
+        const lx=gx-cameraX; ctx.beginPath(); ctx.moveTo(lx,GROUND_Y); ctx.lineTo(lx,H); ctx.stroke();
+      }
+    }
+  }
+
+  function drawBlock(x,y,w,h){
+    const g=ctx.createLinearGradient(x,y,x,y+h);
+    g.addColorStop(0,'#13294d'); g.addColorStop(1,'#0a1530');
+    ctx.fillStyle=g; ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle='#00f0ff'; ctx.lineWidth=2; ctx.shadowColor='#00f0ff'; ctx.shadowBlur=10;
+    ctx.strokeRect(x+1,y+1,w-2,h-2); ctx.shadowBlur=0;
+  }
+
+  function drawSpike(x,w){
+    ctx.fillStyle='#ff2e97'; ctx.shadowColor='#ff2e97'; ctx.shadowBlur=14;
+    ctx.beginPath();
+    ctx.moveTo(x,GROUND_Y);
+    ctx.lineTo(x+w/2,GROUND_Y-w);
+    ctx.lineTo(x+w,GROUND_Y);
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1; ctx.stroke();
+  }
+
+  function drawCube(){
+    const cx=player.x-cameraX+CUBE/2, cy=player.y+CUBE/2;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(player.rot*Math.PI/180);
+    const g=ctx.createLinearGradient(-CUBE/2,-CUBE/2,CUBE/2,CUBE/2);
+    g.addColorStop(0,'#00f0ff'); g.addColorStop(1,'#ff2e97');
+    ctx.fillStyle=g; ctx.shadowColor='#00f0ff'; ctx.shadowBlur=18;
+    roundRect(-CUBE/2,-CUBE/2,CUBE,CUBE,7); ctx.fill();
+    ctx.shadowBlur=0;
+    // inner
+    ctx.fillStyle='rgba(7,2,24,.55)';
+    roundRect(-CUBE/2+7,-CUBE/2+7,CUBE-14,CUBE-14,4); ctx.fill();
+    // eyes
+    ctx.fillStyle='#fff';
+    ctx.fillRect(-7,-4,5,7); ctx.fillRect(3,-4,5,7);
+    ctx.restore();
+  }
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function drawShip(){
+    const cx=player.x-cameraX+CUBE/2, cy=player.y+CUBE/2;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(player.rot*Math.PI/180);
+    // main body
+    const g=ctx.createLinearGradient(-CUBE/2,0,CUBE/2,0);
+    g.addColorStop(0,'#ff2e97'); g.addColorStop(1,'#00f0ff');
+    ctx.fillStyle=g; ctx.shadowColor='#00f0ff'; ctx.shadowBlur=20;
+    ctx.beginPath();
+    ctx.moveTo(CUBE/2, 0);
+    ctx.lineTo(-CUBE/2, -CUBE/3);
+    ctx.lineTo(-CUBE/4, 0);
+    ctx.lineTo(-CUBE/2, CUBE/3);
+    ctx.closePath(); ctx.fill(); ctx.shadowBlur=0;
+    // engine exhaust glow
+    ctx.fillStyle='rgba(57,255,20,.85)'; ctx.shadowColor='#39ff14'; ctx.shadowBlur=12;
+    ctx.beginPath();
+    ctx.moveTo(-CUBE/4, 0);
+    ctx.lineTo(-CUBE/2, -CUBE/6);
+    ctx.lineTo(-CUBE*0.68, 0);
+    ctx.lineTo(-CUBE/2, CUBE/6);
+    ctx.closePath(); ctx.fill(); ctx.shadowBlur=0;
+    ctx.restore();
+  }
+
+  function drawCeilSpike(x,w){
+    ctx.fillStyle='#ff2e97'; ctx.shadowColor='#ff2e97'; ctx.shadowBlur=14;
+    ctx.beginPath();
+    ctx.moveTo(x, TUNNEL_TOP);
+    ctx.lineTo(x+w/2, TUNNEL_TOP+w);
+    ctx.lineTo(x+w, TUNNEL_TOP);
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1; ctx.stroke();
+  }
+
+  // ---- Loop ----
+  function loop(){ update(); draw(); requestAnimationFrame(loop); }
+  loop();
+
+  // ---- UI wiring ----
+  document.getElementById('startBtn').onclick=()=>{
+    document.getElementById('startScreen').classList.add('hidden');
+    audio(); startMusic();
+    reset(); state='playing';
+  };
+  document.getElementById('winBtn').onclick=()=>{
+    document.getElementById('winScreen').classList.add('hidden');
+    attempts=1; document.getElementById('att').textContent=1;
+    reset(); startMusic(); state='playing';
+  };
+  document.getElementById('mute').onclick=()=>{
+    musicOn=!musicOn;
+    document.getElementById('mute').textContent= musicOn?'♪ ON':'♪ OFF';
+  };
+})();
+</script>
+</body>
+</html>
